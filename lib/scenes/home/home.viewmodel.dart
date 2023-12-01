@@ -1,5 +1,8 @@
 import 'dart:async';
 
+import 'package:wallet/generated/bridge_definitions.dart';
+import 'package:wallet/helper/logger.dart';
+import 'package:wallet/helper/mnemonic.dart';
 import 'package:wallet/scenes/core/coordinator.dart';
 import 'package:wallet/scenes/core/viewmodel.dart';
 
@@ -11,6 +14,11 @@ abstract class HomeViewModel extends ViewModel {
 
   void updateSelected(int index);
   void updateMnemonic(String mnemonic);
+  void incrementCounter();
+  Future<void> updateStringValue();
+
+  @override
+  bool get keepAlive => true;
 }
 
 class HomeViewModelImpl extends HomeViewModel {
@@ -45,5 +53,15 @@ class HomeViewModelImpl extends HomeViewModel {
   void updateMnemonic(String mnemonic) {
     mnemonicString = mnemonic;
     datasourceChangedStreamController.sink.add(this);
+  }
+
+  @override
+  void incrementCounter() {}
+
+  @override
+  Future<void> updateStringValue() async {
+    var mnemonic = await Mnemonic.create(WordCount.Words12);
+    logger.d(mnemonic.asString());
+    updateMnemonic(mnemonic.asString());
   }
 }
