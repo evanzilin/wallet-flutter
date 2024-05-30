@@ -1,15 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wallet/constants/env.dart';
-import 'package:wallet/helper/logger.dart';
+import 'package:wallet/managers/api.service.manager.dart';
 import 'package:wallet/managers/manager.dart';
 import 'package:wallet/managers/secure.storage/secure.storage.manager.dart';
-import 'package:wallet/managers/user.manager.event.dart';
-import 'package:wallet/managers/user.manager.state.dart';
+import 'package:wallet/managers/users/user.manager.event.dart';
+import 'package:wallet/managers/users/user.manager.state.dart';
 import 'package:wallet/models/native.session.model.dart';
 import 'package:wallet/rust/api/proton_api.dart' as proton_api;
+import 'package:wallet/rust/proton_api/auth_credential.dart';
 
 class UserKey {
   final String keyID;
@@ -28,7 +27,12 @@ class UserManager extends Bloc<UserManagerEvent, UserManagerState>
   late UserInfo userInfo;
   final ApiEnv apiEnv;
 
-  UserManager(this.storage, this.shared, this.apiEnv)
+  // add db here
+
+  // api service here
+  final ProtonApiServiceManager apiServiceManager;
+
+  UserManager(this.storage, this.shared, this.apiEnv, this.apiServiceManager)
       : super(UserManagerInitial());
 
   /// Login and session management
@@ -39,7 +43,12 @@ class UserManager extends Bloc<UserManagerEvent, UserManagerState>
 
   Future<void> login(UserInfo userInfo) async {
     this.userInfo = userInfo;
+    // save
+    await trySaveUserInfo();
+  }
 
+  Future<void> flutterLogin(AuthCredential auth) async {
+    userInfo = UserInfo.fromAuth(auth);
     // save
     await trySaveUserInfo();
   }
@@ -53,47 +62,15 @@ class UserManager extends Bloc<UserManagerEvent, UserManagerState>
     // add more
   }
 
-  // TODO:: clean up this function
-  Future<void> initMuon() async {
-    String scopes = userInfo.scopes;
-    String uid = userInfo.sessionId;
-    String accessToken = userInfo.accessToken;
-    String refreshToken = userInfo.refreshToken;
-    String appVersion = "Other";
-    String userAgent = "None";
-
-    logger.i("uid = '$uid';");
-    logger.i("accessToken = '$accessToken';");
-    logger.i("refreshToken = '$refreshToken';");
-    if (Platform.isAndroid) {
-      // TODO:: get from native android
-      appVersion = "android-wallet@1.0.0";
-      userAgent = "ProtonWallet/1.0.0 (Android 12; test; motorola; en)";
-    }
-    if (Platform.isIOS) {
-      appVersion = "android-wallet@1.0.0";
-      userAgent = "ProtonWallet/1.0.0 (iOS/17.4; arm64)";
-    }
-
-    proton_api.initApiServiceAuthStore(
-      uid: uid,
-      access: accessToken,
-      refresh: refreshToken,
-      scopes: scopes.split(","),
-      appVersion: appVersion,
-      userAgent: userAgent,
-      env: apiEnv.toString(),
-    );
-  }
-
   Future<FlutterSession> getChildSession() async {
-    // TODO:: add the logic to get child session, either get from cache or from server api
+    var childSession = await proton_api.fork();
     return FlutterSession(
         userId: userInfo.userId,
         userName: userInfo.userName,
-        sessionId: userInfo.sessionId,
-        accessToken: userInfo.accessToken,
-        refreshToken: userInfo.refreshToken,
+        sessionId: childSession.sessionId,
+        accessToken: childSession.accessToken,
+        refreshToken: childSession.refreshToken,
+        scopes: childSession.scopes,
         passphrase: "");
   }
 
@@ -113,6 +90,7 @@ class UserManager extends Bloc<UserManagerEvent, UserManagerState>
   }
 
   Future<void> trySaveUserInfo() async {
+    // Notes:: the api service is reading the session in parallel make sure await each other
     await storage.set("userId", userInfo.userId);
     await storage.set("userMail", userInfo.userMail);
     await storage.set("userName", userInfo.userName);
