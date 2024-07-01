@@ -22,13 +22,13 @@ enum BitcoinPriceChartDataRange {
 }
 
 class BitcoinPriceChart extends StatefulWidget {
-  final Color? color;
   final ProtonExchangeRate exchangeRate;
+  final double priceChange;
 
   const BitcoinPriceChart({
     super.key,
     required this.exchangeRate,
-    this.color,
+    required this.priceChange,
   });
 
   @override
@@ -140,51 +140,15 @@ class BitcoinPriceChartState extends State<BitcoinPriceChart> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 180,
+      height: 300,
       child: Column(children: [
         const SizedBox(
           height: 6,
         ),
-        SizedBox(
-          width: MediaQuery.of(context).size.width,
-          height: 40,
-          child: ChipsChoice<BitcoinPriceChartDataRange>.single(
-            value: dataRange,
-            onChanged: (val) => setState(() {
-              if (val != dataRange) {
-                dataRange = val;
-                fetchData();
-              }
-            }),
-            choiceItems: C2Choice.listFrom<BitcoinPriceChartDataRange, String>(
-              source: ["1D", "7D", "1M", "6M", "1Y"],
-              value: (i, v) => dataRangeOptions[i],
-              label: (i, v) => v,
-              tooltip: (i, v) => v,
-            ),
-            padding: EdgeInsets.zero,
-            choiceCheckmark: false,
-            choiceStyle: C2ChipStyle.filled(
-              selectedStyle: C2ChipStyle(
-                backgroundColor: ProtonColors.interactionNorm,
-                foregroundStyle: FontManager.body2Regular(
-                  ProtonColors.white,
-                ),
-              ),
-              color: ProtonColors.backgroundProton,
-              foregroundStyle: FontManager.body2Regular(
-                ProtonColors.textNorm,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(
-          height: 14,
-        ),
         Container(
           width: MediaQuery.of(context).size.width,
           padding: const EdgeInsets.symmetric(horizontal: defaultPadding),
-          height: 120,
+          height: 220,
           child: Center(
             child: isLoading
                 ? CircularProgressIndicator(color: ProtonColors.protonBlue)
@@ -200,7 +164,9 @@ class BitcoinPriceChartState extends State<BitcoinPriceChart> {
                             dotData: const FlDotData(
                               show: false,
                             ),
-                            color: widget.color ?? ProtonColors.signalSuccess,
+                            color: widget.priceChange >= 0
+                                ? ProtonColors.signalSuccess
+                                : ProtonColors.signalError,
                           ),
                         ],
                         borderData: FlBorderData(
@@ -227,26 +193,6 @@ class BitcoinPriceChartState extends State<BitcoinPriceChart> {
                         ),
                         extraLinesData: ExtraLinesData(
                           horizontalLines: [
-                            HorizontalLine(
-                              y: percentile25,
-                              dashArray: [5, 5],
-                              color: ProtonColors.textHint,
-                              strokeWidth: 0.4,
-                              label: HorizontalLineLabel(
-                                show: false,
-                                alignment: Alignment.topRight,
-                              ),
-                            ),
-                            HorizontalLine(
-                              y: percentile75,
-                              dashArray: [5, 5],
-                              color: ProtonColors.textHint,
-                              strokeWidth: 0.4,
-                              label: HorizontalLineLabel(
-                                show: false,
-                                alignment: Alignment.topRight,
-                              ),
-                            ),
                             HorizontalLine(
                               y: percentile0,
                               dashArray: [5, 5],
@@ -326,6 +272,46 @@ class BitcoinPriceChartState extends State<BitcoinPriceChart> {
                       ),
                     ),
                   ),
+          ),
+        ),
+        const SizedBox(
+          height: 20,
+        ),
+        SizedBox(
+          width: MediaQuery.of(context).size.width,
+          height: 40,
+          child: Center(
+            child: ChipsChoice<BitcoinPriceChartDataRange>.single(
+              value: dataRange,
+              onChanged: (val) => setState(() {
+                if (val != dataRange) {
+                  dataRange = val;
+                  fetchData();
+                }
+              }),
+              choiceItems:
+                  C2Choice.listFrom<BitcoinPriceChartDataRange, String>(
+                source: ["1D", "7D", "1M", "6M", "1Y"],
+                value: (i, v) => dataRangeOptions[i],
+                label: (i, v) => v,
+                tooltip: (i, v) => v,
+              ),
+              padding: EdgeInsets.zero,
+              choiceCheckmark: false,
+              choiceStyle: C2ChipStyle.filled(
+                selectedStyle: C2ChipStyle(
+                  backgroundColor: ProtonColors.textHint,
+                  foregroundStyle: FontManager.body2Regular(
+                    ProtonColors.white,
+                  ),
+                  borderRadius: const BorderRadius.all(Radius.circular(16.0)),
+                ),
+                color: ProtonColors.backgroundProton,
+                foregroundStyle: FontManager.body2Regular(
+                  ProtonColors.textNorm,
+                ),
+              ),
+            ),
           ),
         ),
       ]),
