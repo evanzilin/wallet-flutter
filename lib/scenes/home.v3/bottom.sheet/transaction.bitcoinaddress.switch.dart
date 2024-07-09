@@ -46,7 +46,7 @@ class TransactionBitcoinAddressSwitchSheet {
                     ? SvgPicture.asset("assets/images/icon/ic-checkmark.svg",
                         fit: BoxFit.fill, width: 20, height: 20)
                     : null,
-                title: Text(S.of(context).bitcoin_address,
+                title: Text(S.of(context).addresses,
                     style: FontManager.body2Regular(ProtonColors.textNorm)),
                 onTap: () {
                   // CommonHelper.showSnackbar(context, "TODO");
