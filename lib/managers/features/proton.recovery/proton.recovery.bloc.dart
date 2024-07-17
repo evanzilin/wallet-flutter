@@ -1,10 +1,10 @@
-import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:proton_crypto/proton_crypto.dart' as proton_crypto;
 import 'package:wallet/helper/exceptions.dart';
 import 'package:wallet/helper/extension/data.dart';
 import 'package:wallet/helper/logger.dart';
 import 'package:wallet/helper/walletkey_helper.dart';
+import 'package:wallet/managers/features/proton.recovery/proton.recovery.event.dart';
 import 'package:wallet/managers/features/proton.recovery/proton.recovery.state.dart';
 import 'package:wallet/managers/providers/user.data.provider.dart';
 import 'package:wallet/managers/users/user.manager.dart';
@@ -15,44 +15,6 @@ import 'package:wallet/rust/api/srp/srp_client.dart';
 import 'package:wallet/rust/common/errors.dart';
 import 'package:wallet/rust/proton_api/proton_users.dart';
 import 'package:wallet/rust/srp/proofs.dart';
-
-// Define the events
-abstract class ProtonRecoveryEvent extends Equatable {
-  @override
-  List<Object> get props => [];
-}
-
-class LoadingRecovery extends ProtonRecoveryEvent {}
-
-class TestRecovery extends ProtonRecoveryEvent {}
-
-class EnableRecovery extends ProtonRecoveryEvent {
-  final RecoverySteps step;
-  final String password;
-  final String twofa;
-
-  EnableRecovery(
-    this.step, {
-    this.password = "",
-    this.twofa = "",
-  });
-  @override
-  List<Object> get props => [step];
-}
-
-class DisableRecovery extends ProtonRecoveryEvent {
-  final RecoverySteps step;
-  final String password;
-  final String twofa;
-
-  DisableRecovery(
-    this.step, {
-    this.password = "",
-    this.twofa = "",
-  });
-  @override
-  List<Object> get props => [step];
-}
 
 /// Define the Bloc
 class ProtonRecoveryBloc
@@ -119,8 +81,8 @@ class ProtonRecoveryBloc
 
           /// 0 for disabled, 1 for OTP, 2 for FIDO2, 3 for both
           final twoFaEnable = authInfo.twoFa.enabled;
-          final authSetp = RequireAuthModel(
-              requireAuth: true, twofaStatus: twoFaEnable);
+          final authSetp =
+              RequireAuthModel(requireAuth: true, twofaStatus: twoFaEnable);
           emit(state.copyWith(requireAuthModel: authSetp, authInfo: authInfo));
         } else if (event.step == RecoverySteps.auth) {
           final loginPassword = event.password;
@@ -148,85 +110,97 @@ class ProtonRecoveryBloc
                   clientProof: clientProofs.clientProof,
                   srpSession: authInfo.srpSession);
 
-          final serverProofs =
-              await protonUsersApi.unlockPasswordChange(proofs: proofs);
-
-          /// check if the server proofs are valid
-          final check = clientProofs.expectedServerProof == serverProofs;
-          logger.i("EnableRecovery password server proofs: $check");
-          if (!check) {
-            return Future.error('Invalid server proofs');
-          }
-
-          /// generate new entropy and mnemonic
-          final salt = WalletKeyHelper.getRandomValues(16);
-          final randomEntropy = WalletKeyHelper.getRandomValues(16);
-
-          final FrbMnemonic mnemonic = FrbMnemonic.newWith(entropy: randomEntropy);
-          final mnemonicWords = mnemonic.asWords();
-          logger.d("Recovery Mnemonic: $mnemonicWords");
-          final recoveryPassword = randomEntropy.base64encode();
-
-          final hashedPassword = await SrpClient.computeKeyPassword(
-            password: recoveryPassword,
-            salt: salt,
-          );
-
-          final userFirstKey = await userManager.getFirstKey();
-          final userKeys = userInfo.keys;
-          if (userKeys == null) {
-            return Future.error('User keys not found');
-          }
-          if (userKeys.length != 1) {
-            return Future.error('More then one key is not supported yet');
-          }
-
-          final oldPassphrase = userFirstKey.passphrase;
-
-          final List<MnemonicUserKey> mnUserKeys = [];
-
-          /// reencrypt password for now only support one
-          for (ProtonUserKey key in userKeys) {
-            final newKey = proton_crypto.changePrivateKeyPassword(
-              key.privateKey,
-              oldPassphrase,
-              hashedPassword,
-            );
-            mnUserKeys.add(MnemonicUserKey(id: key.id, privateKey: newKey));
-          }
-
-          /// get srp module
-          final serverModule = await protonUsersApi.getAuthModule();
-
-          /// get clear text and verify signature
-          final SRPVerifierB64 verifier = await SrpClient.generateVerifer(
-            password: recoveryPassword,
-            serverModulus: serverModule.modulus,
-          );
-
-          final auth = MnemonicAuth(
-            modulusId: serverModule.modulusId,
-            salt: verifier.salt,
-            version: verifier.version,
-            verifier: verifier.verifier,
-          );
-
-          final req = UpdateMnemonicSettingsRequestBody(
-            mnemonicUserKeys: mnUserKeys,
-            mnemonicSalt: salt.base64encode(),
-            mnemonicAuth: auth,
-          );
-
           try {
-            var code = await protonSettingsApi.setMnemonicSettings(req: req);
-            logger.i("EnableRecovery response code: $code");
-            code = await protonUsersApi.lockSensitiveSettings();
-            logger.i("EnableRecovery lockSensitiveSettings: $code");
-            if (code != 1000) {
+            final serverProofs = await protonUsersApi.unlockPasswordChange(
+              proofs: proofs,
+            );
+
+            /// check if the server proofs are valid
+            final check = clientProofs.expectedServerProof == serverProofs;
+            logger.i("EnableRecovery password server proofs: $check");
+            if (!check) {
+              return Future.error('Invalid server proofs');
+            }
+
+            /// generate new entropy and mnemonic
+            final salt = WalletKeyHelper.getRandomValues(16);
+            final randomEntropy = WalletKeyHelper.getRandomValues(16);
+
+            final FrbMnemonic mnemonic =
+                FrbMnemonic.newWith(entropy: randomEntropy);
+            final mnemonicWords = mnemonic.asWords();
+            logger.d("Recovery Mnemonic: $mnemonicWords");
+            final recoveryPassword = randomEntropy.base64encode();
+
+            final hashedPassword = await SrpClient.computeKeyPassword(
+              password: recoveryPassword,
+              salt: salt,
+            );
+
+            final userFirstKey = await userManager.getFirstKey();
+            final userKeys = userInfo.keys;
+            if (userKeys == null) {
+              return Future.error('User keys not found');
+            }
+            if (userKeys.length != 1) {
+              return Future.error('More then one key is not supported yet');
+            }
+
+            final oldPassphrase = userFirstKey.passphrase;
+
+            final List<MnemonicUserKey> mnUserKeys = [];
+
+            /// reencrypt password for now only support one
+            for (ProtonUserKey key in userKeys) {
+              final newKey = proton_crypto.changePrivateKeyPassword(
+                key.privateKey,
+                oldPassphrase,
+                hashedPassword,
+              );
+              mnUserKeys.add(MnemonicUserKey(id: key.id, privateKey: newKey));
+            }
+
+            /// get srp module
+            final serverModule = await protonUsersApi.getAuthModule();
+
+            /// get clear text and verify signature
+            final SRPVerifierB64 verifier = await SrpClient.generateVerifer(
+              password: recoveryPassword,
+              serverModulus: serverModule.modulus,
+            );
+
+            final auth = MnemonicAuth(
+              modulusId: serverModule.modulusId,
+              salt: verifier.salt,
+              version: verifier.version,
+              verifier: verifier.verifier,
+            );
+
+            final req = UpdateMnemonicSettingsRequestBody(
+              mnemonicUserKeys: mnUserKeys,
+              mnemonicSalt: salt.base64encode(),
+              mnemonicAuth: auth,
+            );
+            final recoveryCode =
+                await protonSettingsApi.setMnemonicSettings(req: req);
+            logger.i("EnableRecovery response code: $recoveryCode");
+            final lockCode = await protonUsersApi.lockSensitiveSettings();
+            if (recoveryCode != 1000) {
               emit(state.copyWith(
                 isLoading: false,
                 requireAuthModel: const RequireAuthModel(),
-                error: "Eanble recovery failed, please try again. code: $code",
+                error:
+                    "Eanble recovery failed, please try again. code: $recoveryCode",
+              ));
+              return;
+            }
+            logger.i("EnableRecovery lockSensitiveSettings: $lockCode");
+            if (lockCode != 1000) {
+              emit(state.copyWith(
+                isLoading: false,
+                requireAuthModel: const RequireAuthModel(),
+                error:
+                    "Eanble recovery failed, please try again. code: $lockCode",
               ));
               return;
             }
@@ -258,7 +232,8 @@ class ProtonRecoveryBloc
         final salt = WalletKeyHelper.getRandomValues(16);
         final randomEntropy = WalletKeyHelper.getRandomValues(16);
 
-        final FrbMnemonic mnemonic = FrbMnemonic.newWith(entropy: randomEntropy);
+        final FrbMnemonic mnemonic =
+            FrbMnemonic.newWith(entropy: randomEntropy);
         final mnemonicWords = mnemonic.asWords();
         logger.d("Recovery Mnemonic: $mnemonicWords");
         final recoveryPassword = randomEntropy.base64encode();
@@ -291,30 +266,31 @@ class ProtonRecoveryBloc
           mnUserKeys.add(MnemonicUserKey(id: key.id, privateKey: newKey));
         }
 
-        /// get srp module
-        final serverModule = await protonUsersApi.getAuthModule();
-
-        /// get clear text and verify signature
-        final SRPVerifierB64 verifier = await SrpClient.generateVerifer(
-          password: recoveryPassword,
-          serverModulus: serverModule.modulus,
-        );
-
-        final auth = MnemonicAuth(
-          modulusId: serverModule.modulusId,
-          salt: verifier.salt,
-          version: verifier.version,
-          verifier: verifier.verifier,
-        );
-
-        final req = UpdateMnemonicSettingsRequestBody(
-          mnemonicUserKeys: mnUserKeys,
-          mnemonicSalt: salt.base64encode(),
-          mnemonicAuth: auth,
-        );
-
         try {
-          final code = await protonSettingsApi.reactiveMnemonicSettings(req: req);
+          /// get srp module
+          final serverModule = await protonUsersApi.getAuthModule();
+
+          /// get clear text and verify signature
+          final SRPVerifierB64 verifier = await SrpClient.generateVerifer(
+            password: recoveryPassword,
+            serverModulus: serverModule.modulus,
+          );
+
+          final auth = MnemonicAuth(
+            modulusId: serverModule.modulusId,
+            salt: verifier.salt,
+            version: verifier.version,
+            verifier: verifier.verifier,
+          );
+
+          final req = UpdateMnemonicSettingsRequestBody(
+            mnemonicUserKeys: mnUserKeys,
+            mnemonicSalt: salt.base64encode(),
+            mnemonicAuth: auth,
+          );
+
+          final code =
+              await protonSettingsApi.reactiveMnemonicSettings(req: req);
           logger.i("EnableRecovery response code: $code");
           if (code != 1000) {
             emit(state.copyWith(
