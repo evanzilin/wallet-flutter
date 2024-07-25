@@ -3,6 +3,7 @@ import 'package:wallet/constants/assets.gen.dart';
 import 'package:wallet/constants/proton.color.dart';
 import 'package:wallet/l10n/generated/locale.dart';
 import 'package:wallet/models/contacts.model.dart';
+import 'package:wallet/rust/proton_api/proton_address.dart';
 import 'package:wallet/scenes/components/bottom.sheets/base.dart';
 import 'package:wallet/scenes/components/button.v5.dart';
 import 'package:wallet/scenes/components/close.button.v1.dart';
@@ -12,6 +13,7 @@ import 'package:wallet/theme/theme.font.dart';
 class SendInviteSuccessSheet {
   static void show(
     BuildContext context,
+    List<ProtonAddress> userAddresses,
     List<ContactsModel> contactsEmails,
     String email,
     SendInviteCallback sendInvite,
@@ -51,7 +53,12 @@ class SendInviteSuccessSheet {
               ButtonV5(
                   onPressed: () async {
                     Navigator.of(context).pop();
-                    SendInviteSheet.show(context, contactsEmails, sendInvite);
+                    SendInviteSheet.show(
+                      context,
+                      userAddresses,
+                      contactsEmails,
+                      sendInvite,
+                    );
                   },
                   text: S.of(context).invite_another_friend,
                   width: MediaQuery.of(context).size.width,
