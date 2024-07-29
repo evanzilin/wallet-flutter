@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
@@ -10,6 +8,7 @@ import 'package:wallet/l10n/generated/locale.dart';
 import 'package:wallet/scenes/components/bottom.sheets/base.dart';
 import 'package:wallet/scenes/components/button.v5.dart';
 import 'package:wallet/scenes/components/button.v6.dart';
+import 'package:wallet/scenes/home.v3/bottom.sheet/proton.products.intro.dart';
 import 'package:wallet/theme/theme.font.dart';
 
 class EarlyAccessSheet {
@@ -48,13 +47,7 @@ class EarlyAccessSheet {
                   child: Column(children: [
                     ButtonV5(
                         onPressed: () async {
-                          if (Platform.isAndroid) {
-                            ExternalUrl.shared.lanuchGooglePlay();
-                          } else if (Platform.isIOS) {
-                            ExternalUrl.shared.lanuchAppStore();
-                          } else {
-                            ExternalUrl.shared.lanuchMainSite();
-                          }
+                          ProtonProductsIntroSheet.show(context);
                         },
                         text: S.of(context).explore_other_proton_products,
                         width: MediaQuery.of(context).size.width,
