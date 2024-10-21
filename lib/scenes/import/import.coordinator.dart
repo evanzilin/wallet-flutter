@@ -1,3 +1,4 @@
+import 'package:wallet/constants/proton.color.dart';
 import 'package:wallet/managers/api.service.manager.dart';
 import 'package:wallet/managers/features/wallet/create.wallet.bloc.dart';
 import 'package:wallet/managers/providers/data.provider.manager.dart';
@@ -7,6 +8,8 @@ import 'package:wallet/managers/wallet/wallet.manager.dart';
 import 'package:wallet/scenes/core/coordinator.dart';
 import 'package:wallet/scenes/core/view.dart';
 import 'package:wallet/scenes/core/viewmodel.dart';
+import 'package:wallet/scenes/home.v3/sub.views/import.success/import.success.coordinator.dart';
+import 'package:wallet/scenes/home.v3/sub.views/upgrade/upgrade.coordinator.dart';
 import 'package:wallet/scenes/import/import.view.dart';
 import 'package:wallet/scenes/import/import.viewmodel.dart';
 
@@ -17,8 +20,25 @@ class ImportCoordinator extends Coordinator {
 
   ImportCoordinator(this.preInputName);
 
+  void showImportSuccess() {
+    final view = ImportSuccessCoordinator().start();
+    showInBottomSheet(view);
+  }
+
   @override
   void end() {}
+
+  void showUpgrade({
+    required bool isWalletAccountExceedLimit,
+  }) {
+    final view = UpgradeCoordinator(
+      isWalletAccountExceedLimit: isWalletAccountExceedLimit,
+    ).start();
+    showInBottomSheet(
+      view,
+      backgroundColor: ProtonColors.white,
+    );
+  }
 
   @override
   ViewBase<ViewModel> start() {
