@@ -3,6 +3,7 @@ import 'package:wallet/scenes/core/coordinator.dart';
 import 'package:wallet/scenes/core/view.dart';
 import 'package:wallet/scenes/core/viewmodel.dart';
 import 'package:wallet/scenes/home.v3/sub.views/delete.wallet.account/delete.wallet.account.coordinator.dart';
+import 'package:wallet/scenes/home.v3/sub.views/wallet.account.address.list/wallet.account.address.list.coordinator.dart';
 import 'package:wallet/scenes/home.v3/sub.views/wallet.account.setting/wallet.account.setting.view.dart';
 import 'package:wallet/scenes/home.v3/sub.views/wallet.account.setting/wallet.account.setting.viewmodel.dart';
 
@@ -16,6 +17,11 @@ class WalletAccountSettingCoordinator extends Coordinator {
 
   void showDeleteWalletAccount() {
     final view = DeleteWalletAccountCoordinator(accountMenuModel).start();
+    showInBottomSheet(view);
+  }
+
+  void showWalletAccountAddressList(){
+    final view = WalletAccountAddressListCoordinator(accountMenuModel).start();
     showInBottomSheet(view);
   }
 
